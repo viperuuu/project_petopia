@@ -132,6 +132,16 @@ const getUnreadCount = async (req, res) => {
   }
 };
 
+const Pusher = require('pusher');
+
+const pusher = new Pusher({
+  appId: process.env.PUSHER_APP_ID,
+  key: process.env.PUSHER_KEY,
+  secret: process.env.PUSHER_SECRET,
+  cluster: process.env.PUSHER_CLUSTER,
+  useTLS: true
+});
+
 // Mark room messages as read
 const markRoomAsRead = async (req, res) => {
   try {
@@ -149,6 +159,29 @@ const markRoomAsRead = async (req, res) => {
   }
 };
 
+const sendMessage = async (req, res) => {
+  try {
+    const { roomId, content } = req.body;
+    const senderId = req.user._id;
+
+    const newMessage = new Message({
+      chatRoom: roomId,
+      sender: senderId,
+      content,
+    });
+    await newMessage.save();
+
+    await newMessage.populate('sender', 'name');
+
+    // Trigger Pusher event
+    await pusher.trigger(`chat-${roomId}`, 'receive_message', newMessage);
+
+    res.status(201).json(newMessage);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getOrCreateProductRoom,
   getOrCreateOrderRoom,
@@ -156,4 +189,5 @@ module.exports = {
   getRoomMessages,
   getUnreadCount,
   markRoomAsRead,
+  sendMessage,
 };

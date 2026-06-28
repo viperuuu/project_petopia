@@ -268,4 +268,11 @@ export const markRoomAsRead = async (roomId, token) => {
   return response.data;
 };
 
+export const sendMessage = async (roomId, content, token) => {
+  const response = await api.post('/chat/message', { roomId, content }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+};
+
 export default api;

@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { io } from 'socket.io-client';
+import Pusher from 'pusher-js';
 import useAuthStore from '../store/authStore';
 import { 
   getUserRooms, 
   getOrCreateProductRoom, 
   getOrCreateOrderRoom, 
   getRoomMessages,
-  markRoomAsRead
+  markRoomAsRead,
+  sendMessage
 } from '../services/api';
 import { FiSend, FiMessageCircle, FiArrowLeft, FiPackage } from 'react-icons/fi';
 
@@ -21,7 +22,7 @@ const ChatList = () => {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [socket, setSocket] = useState(null);
+  const [pusher, setPusher] = useState(null);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -63,11 +64,7 @@ const ChatList = () => {
           const populatedTarget = allRooms.find(r => r._id === targetRoom._id);
           openRoom(populatedTarget);
         }
-      } else if (allRooms.length > 0) {
-        // Optionally open the first room
-        // openRoom(allRooms[0]);
       }
-
     } catch (error) {
       console.error('Error initializing chats:', error);
     } finally {
@@ -91,20 +88,23 @@ const ChatList = () => {
     }
 
     // Connect socket
-    if (socket) {
-      socket.close();
+    if (pusher) {
+      pusher.unsubscribe(`chat-${room._id}`);
+      pusher.disconnect();
     }
-    const newSocket = io((import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'));
-    setSocket(newSocket);
-    
-    newSocket.on('connect', () => {
-      newSocket.emit('join_room', { roomId: room._id });
+    const newPusher = new Pusher('694979185c22388bbbcd', {
+      cluster: 'ap1'
     });
-
-    newSocket.on('receive_message', (data) => {
-      setMessages((prev) => [...prev, data]);
+    setPusher(newPusher);
+    
+    const channel = newPusher.subscribe(`chat-${room._id}`);
+    channel.bind('receive_message', (data) => {
+      setMessages((prev) => {
+        if (prev.find(m => m._id === data._id)) return prev;
+        return [...prev, data];
+      });
       // If we receive a message in the active room, mark it as read
-      if (data.senderId !== user._id) {
+      if (data.senderId !== user._id && data.sender?._id !== user._id) {
         markRoomAsRead(room._id, user.token).catch(err => console.error(err));
       }
     });
@@ -112,26 +112,26 @@ const ChatList = () => {
 
   useEffect(() => {
     return () => {
-      if (socket) socket.close();
+      if (pusher) {
+        if (activeRoom) pusher.unsubscribe(`chat-${activeRoom._id}`);
+        pusher.disconnect();
+      }
     };
-  }, [socket]);
+  }, [pusher, activeRoom]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (newMessage.trim() && socket && activeRoom) {
-      const messageData = {
-        roomId: activeRoom._id,
-        senderId: user._id,
-        content: newMessage,
-        senderName: user.name,
-      };
-      
-      socket.emit('send_message', messageData);
-      setNewMessage('');
+    if (newMessage.trim() && activeRoom) {
+      try {
+        await sendMessage(activeRoom._id, newMessage, user.token);
+        setNewMessage('');
+      } catch (err) {
+        console.error('Failed to send message', err);
+      }
     }
   };
 

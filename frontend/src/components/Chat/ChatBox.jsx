@@ -1,51 +1,64 @@
 import { useState, useEffect, useRef } from 'react';
-import { io } from 'socket.io-client';
+import Pusher from 'pusher-js';
 import useAuthStore from '../../store/authStore';
 import { FiSend, FiMessageCircle, FiX } from 'react-icons/fi';
+import { sendMessage, getRoomMessages } from '../../services/api';
 
 const ChatBox = ({ orderId, sellerId, buyerId }) => {
   const { user } = useAuthStore();
-  const [socket, setSocket] = useState(null);
+  const [pusher, setPusher] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
-    // Only connect if the chatbox is open to save resources
+    const fetchHistory = async () => {
+      try {
+        const history = await getRoomMessages(orderId, user.token);
+        if (history) setMessages(history);
+      } catch (err) {
+        console.error('Failed to fetch chat history', err);
+      }
+    };
+
     if (isOpen) {
-      const newSocket = io((import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')); // Assuming backend is on port 5000
-      setSocket(newSocket);
+      fetchHistory();
 
-      newSocket.on('connect', () => {
-        // Join a room unique to this order
-        newSocket.emit('join_room', { roomId: orderId });
+      const newPusher = new Pusher('694979185c22388bbbcd', {
+        cluster: 'ap1'
+      });
+      setPusher(newPusher);
+
+      const channel = newPusher.subscribe(`chat-${orderId}`);
+      channel.bind('receive_message', (data) => {
+        // Prevent duplicate messages if sender is current user (handled by state in handleSendMessage, but safe to just append)
+        setMessages((prev) => {
+          if (prev.find(m => m._id === data._id)) return prev;
+          return [...prev, data];
+        });
       });
 
-      newSocket.on('receive_message', (data) => {
-        setMessages((prev) => [...prev, data]);
-      });
-
-      return () => newSocket.close();
+      return () => {
+        newPusher.unsubscribe(`chat-${orderId}`);
+        newPusher.disconnect();
+      };
     }
-  }, [isOpen, orderId]);
+  }, [isOpen, orderId, user.token]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (newMessage.trim() && socket) {
-      const messageData = {
-        roomId: orderId,
-        senderId: user._id,
-        content: newMessage,
-        senderName: user.name,
-      };
-      
-      socket.emit('send_message', messageData);
-      setNewMessage('');
+    if (newMessage.trim()) {
+      try {
+        await sendMessage(orderId, newMessage, user.token);
+        setNewMessage('');
+      } catch (err) {
+        console.error('Failed to send message', err);
+      }
     }
   };
 
