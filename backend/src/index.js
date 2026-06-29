@@ -1,5 +1,6 @@
 const express = require('express');
 const dotenv = require('dotenv');
+dotenv.config(); // Load env vars immediately so they are available to required modules
 const cors = require('cors');
 const path = require('path');
 const connectDB = require('./config/db');
@@ -14,8 +15,7 @@ const promoRoutes = require('./routes/promoRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 
-// Load env vars
-dotenv.config();
+// Connect to database
 
 // Connect to database
 connectDB();

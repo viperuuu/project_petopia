@@ -17,7 +17,7 @@ const AdminPromos = () => {
     discount_percent: '',
     valid_until: '',
     is_active: true,
-    image: '/placeholder-pet.png'
+    image: '/logo.jpg'
   });
 
   const fetchPromos = async () => {
@@ -45,11 +45,17 @@ const AdminPromos = () => {
     setUploading(true);
 
     try {
-      const imagePath = await uploadProductImage(formDataObj);
-      setFormData({ ...formData, image: `${import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')}${imagePath}` });
+      const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${baseURL}/upload`, {
+        method: 'POST',
+        body: formDataObj,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Failed to upload image');
+      setFormData({ ...formData, image: data.image });
     } catch (error) {
       console.error(error);
-      alert('Failed to upload image');
+      alert('Failed to upload image: ' + error.message);
     } finally {
       setUploading(false);
     }
@@ -72,7 +78,7 @@ const AdminPromos = () => {
     setEditingId(null);
     setFormData({ 
       code: '', description: '', discount_percent: '', 
-      valid_until: '', is_active: true, image: '/placeholder-pet.png' 
+      valid_until: '', is_active: true, image: '/logo.jpg' 
     });
     setShowModal(true);
   };
@@ -223,7 +229,7 @@ const AdminPromos = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Promo Banner</label>
                 <div className="flex items-center space-x-4">
                   <div className="w-24 h-16 rounded-lg bg-gray-100 overflow-hidden border border-gray-200">
-                    <img src={formData.image.startsWith('http') || formData.image.startsWith('/') ? formData.image : `${import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')}${formData.image}`} alt="Preview" className="w-full h-full object-cover" />
+                    <img src={formData.image} alt="Preview" className="w-full h-full object-cover" />
                   </div>
                   <div className="flex-1">
                     <input type="file" id="image-upload" className="hidden" onChange={uploadFileHandler} accept="image/*" />

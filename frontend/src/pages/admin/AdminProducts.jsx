@@ -17,7 +17,7 @@ const AdminProducts = () => {
     price: '',
     category: 'Food',
     stock: '',
-    image: '/placeholder-pet.png'
+    image: '/logo.jpg'
   });
 
   const fetchProducts = async () => {
@@ -47,13 +47,21 @@ const AdminProducts = () => {
     setUploading(true);
 
     try {
-      // Backend URL to prepend to the image path if you don't serve it on the same port
-      // We'll use the relative path, but we need the base url because Vite is on 5173 and express is on 5000.
-      const imagePath = await uploadProductImage(formDataObj);
-      setFormData({ ...formData, image: `${import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')}${imagePath}` });
+      const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${baseURL}/upload`, {
+        method: 'POST',
+        body: formDataObj,
+      });
+      
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to upload image');
+      }
+      
+      setFormData({ ...formData, image: data.image });
     } catch (error) {
       console.error(error);
-      alert('Failed to upload image');
+      alert('Failed to upload image: ' + error.message);
     } finally {
       setUploading(false);
     }
@@ -74,7 +82,7 @@ const AdminProducts = () => {
 
   const handleAddClick = () => {
     setEditingId(null);
-    setFormData({ name: '', description: '', price: '', category: 'Food', stock: '', image: '/placeholder-pet.png' });
+    setFormData({ name: '', description: '', price: '', category: 'Food', stock: '', image: '/logo.jpg' });
     setShowModal(true);
   };
 
@@ -88,7 +96,7 @@ const AdminProducts = () => {
         await createProduct(formData, user.token);
       }
       setShowModal(false);
-      setFormData({ name: '', description: '', price: '', category: 'Food', stock: '', image: '/placeholder-pet.png' });
+      setFormData({ name: '', description: '', price: '', category: 'Food', stock: '', image: '/logo.jpg' });
       setEditingId(null);
       fetchProducts();
     } catch (error) {
@@ -223,7 +231,7 @@ const AdminProducts = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Product Image</label>
                 <div className="flex items-center space-x-4">
                   <div className="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden border border-gray-200">
-                    <img src={formData.image.startsWith('http') || formData.image.startsWith('/') ? formData.image : `${import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')}${formData.image}`} alt="Preview" className="w-full h-full object-cover" />
+                    <img src={formData.image} alt="Preview" className="w-full h-full object-cover" />
                   </div>
                   <div className="flex-1">
                     <input 

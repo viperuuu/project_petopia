@@ -16,16 +16,24 @@ const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: 'petopia_uploads',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
   },
 });
 
 const upload = multer({ storage });
 
-router.post('/', upload.single('image'), (req, res) => {
-  res.send({
-    message: 'Image Uploaded',
-    image: req.file.path, // Cloudinary URL
+router.post('/', (req, res) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      console.error('Upload Error Object:', err);
+      return res.status(500).send({ message: 'Upload failed: ' + (err.message || JSON.stringify(err)) });
+    }
+    if (!req.file) {
+      return res.status(400).send({ message: 'No image provided or invalid file format. Content-Type: ' + req.headers['content-type'] });
+    }
+    res.send({
+      message: 'Image Uploaded',
+      image: req.file.path, // Cloudinary URL
+    });
   });
 });
 

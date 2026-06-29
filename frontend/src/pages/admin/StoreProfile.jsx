@@ -51,11 +51,17 @@ const StoreProfile = () => {
     setUploading(true);
 
     try {
-      const imagePath = await uploadProductImage(formDataObj);
-      setProfile({ ...profile, storeLogo: imagePath });
+      const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${baseURL}/upload`, {
+        method: 'POST',
+        body: formDataObj,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Failed to upload image');
+      setProfile({ ...profile, storeLogo: data.image });
     } catch (error) {
       console.error(error);
-      alert('Failed to upload image');
+      alert('Failed to upload image: ' + error.message);
     } finally {
       setUploading(false);
     }
@@ -111,7 +117,7 @@ const StoreProfile = () => {
             <div className="flex items-center space-x-4">
               {profile.storeLogo && (
                 <div className="w-16 h-16 rounded-full overflow-hidden border border-sage/30 shrink-0">
-                  <img src={profile.storeLogo?.startsWith('http') ? profile.storeLogo : `${import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')}${profile.storeLogo?.startsWith('/') ? '' : '/'}${profile.storeLogo}`} alt="Store Logo" className="w-full h-full object-cover" />
+                  <img src={profile.storeLogo} alt="Store Logo" className="w-full h-full object-cover" />
                 </div>
               )}
               <div className="flex-1">

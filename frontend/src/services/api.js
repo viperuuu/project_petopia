@@ -80,11 +80,8 @@ export const deleteProduct = async (id, token) => {
 };
 
 export const uploadProductImage = async (formData) => {
-  const response = await api.post('/upload', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const response = await axios.post(`${baseURL}/upload`, formData);
   return response.data.image;
 };
 
