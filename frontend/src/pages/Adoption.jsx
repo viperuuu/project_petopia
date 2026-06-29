@@ -20,7 +20,24 @@ const Adoption = () => {
   }, []);
 
   const handleApply = (pet) => {
-    alert(`Thank you for your interest in ${pet.name}! Our adoption team will contact you shortly.`);
+    let waUrl = '';
+    
+    if (pet.user && pet.user.whatsappLink) {
+      waUrl = pet.user.whatsappLink;
+    } else if (pet.user && pet.user.phone) {
+      // Format phone number (remove leading 0 and replace with 62)
+      let phone = pet.user.phone.replace(/^0/, '62');
+      waUrl = `https://wa.me/${phone}`;
+    }
+
+    if (waUrl) {
+      const message = `Halo, saya tertarik untuk mengadopsi ${pet.name} (Jenis: ${pet.species}, Umur: ${pet.age}). Apakah masih tersedia?`;
+      // Ensure the URL correctly appends the text parameter depending on if it already has query params
+      const separator = waUrl.includes('?') ? '&' : '?';
+      window.open(`${waUrl}${separator}text=${encodeURIComponent(message)}`, '_blank');
+    } else {
+      alert(`Thank you for your interest in ${pet.name}! Our adoption team will contact you shortly.`);
+    }
   };
 
   return (

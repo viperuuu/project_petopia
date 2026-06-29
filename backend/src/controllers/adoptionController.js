@@ -5,7 +5,7 @@ const Adoption = require('../models/Adoption');
 // @access  Public
 const getAdoptions = async (req, res) => {
   try {
-    const adoptions = await Adoption.find({}).populate('user', 'name email');
+    const adoptions = await Adoption.find({}).populate('user', 'name email whatsappLink phone');
     res.json(adoptions);
   } catch (error) {
     res.status(500).json({ message: error.message });
